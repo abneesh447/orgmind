@@ -11,14 +11,26 @@ import {
 } from '@orgmind/shared';
 import type { Express } from 'express';
 import { logger } from '../../lib/logger.js';
-import { documentIngestionQueue } from './document-ingestion.queue.js';
+import { documentIngestionQueue, runDocumentIngestion } from './document-ingestion.queue.js';
 import { documentsRepository } from './documents.repository.js';
 import { chunksRepository } from './chunks.repository.js';
 import { documentIngestionRepository } from './document-ingestion.repository.js';
-import { localDocumentStorage, mimeTypeForExtension } from './document-storage.js';
+import {
+  localDocumentStorage,
+  mimeTypeForExtension,
+  persistUploadedFile,
+} from './document-storage.js';
 import { aclTokensForGrant, canReadAcl } from './document-acl.js';
 import { documentCollectionsRepository } from './document-collections.repository.js';
 import { env } from '../../config/env.js';
+
+async function scheduleIngestion(documentId: string): Promise<void> {
+  if (env.INGESTION_MODE === 'inline') {
+    await runDocumentIngestion(documentId);
+    return;
+  }
+  await documentIngestionQueue.add('ingest-document', { documentId }, { jobId: documentId });
+}
 
 function toSummary(document: DocumentRecord): DocumentSummary {
   return DocumentSummarySchema.parse({
@@ -113,12 +125,9 @@ export const documentsService = {
     });
 
     try {
+      await persistUploadedFile(file);
       await documentsRepository.create(document);
-      await documentIngestionQueue.add(
-        'ingest-document',
-        { documentId: document._id },
-        { jobId: document._id },
-      );
+      await scheduleIngestion(document._id);
     } catch (error) {
       await documentsRepository
         .deleteByIdInOrganization(document._id, organizationId)
@@ -168,11 +177,7 @@ export const documentsService = {
     try {
       await localDocumentStorage.write(document.storageKey, contents);
       await documentsRepository.create(document);
-      await documentIngestionQueue.add(
-        'ingest-document',
-        { documentId: document._id },
-        { jobId: document._id },
-      );
+      await scheduleIngestion(document._id);
     } catch (error) {
       await documentsRepository
         .deleteByIdInOrganization(document._id, organizationId)
@@ -216,11 +221,7 @@ export const documentsService = {
     try {
       await localDocumentStorage.write(document.storageKey, contents);
       await documentsRepository.create(document);
-      await documentIngestionQueue.add(
-        'ingest-document',
-        { documentId: document._id },
-        { jobId: document._id },
-      );
+      await scheduleIngestion(document._id);
     } catch (error) {
       await documentsRepository
         .deleteByIdInOrganization(document._id, organizationId)
@@ -317,7 +318,7 @@ export const documentsService = {
     const queued = await documentsRepository.queueForReingestion(documentId, organizationId);
     if (!queued) throw new DocumentBusyError();
     try {
-      await documentIngestionQueue.add('ingest-document', { documentId }, { jobId: documentId });
+      await scheduleIngestion(documentId);
     } catch (error) {
       await documentsRepository.markFailed(documentId, 'Could not queue document re-ingestion.');
       throw error;

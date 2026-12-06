@@ -30,18 +30,33 @@ function redisConnection(maxRetriesPerRequest?: number | null) {
   };
 }
 
-export const documentIngestionQueue = new Queue<IngestionJobData, IngestionJobResult>(
-  DOCUMENT_INGESTION_QUEUE,
-  {
-    connection: redisConnection(1),
-    defaultJobOptions: {
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 1_000, jitter: 0.25 },
-      removeOnComplete: 500,
-      removeOnFail: 1_000,
+let documentIngestionQueueInstance: Queue<IngestionJobData, IngestionJobResult> | undefined;
+
+export function getDocumentIngestionQueue(): Queue<IngestionJobData, IngestionJobResult> {
+  if (env.INGESTION_MODE === 'inline') {
+    throw new Error('Document ingestion is running inline and does not use Redis.');
+  }
+  documentIngestionQueueInstance ??= new Queue<IngestionJobData, IngestionJobResult>(
+    DOCUMENT_INGESTION_QUEUE,
+    {
+      connection: redisConnection(1),
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 1_000, jitter: 0.25 },
+        removeOnComplete: 500,
+        removeOnFail: 1_000,
+      },
     },
-  },
-);
+  );
+  return documentIngestionQueueInstance;
+}
+
+export const documentIngestionQueue = {
+  add: (...args: Parameters<Queue<IngestionJobData, IngestionJobResult>['add']>) =>
+    getDocumentIngestionQueue().add(...args),
+  getJob: (...args: Parameters<Queue<IngestionJobData, IngestionJobResult>['getJob']>) =>
+    getDocumentIngestionQueue().getJob(...args),
+};
 
 type ProcessorDependencies = {
   findDocument: (_id: string) => Promise<DocumentRecord | null>;
@@ -158,6 +173,15 @@ export function createDocumentIngestionProcessor(
   };
 }
 
+export async function runDocumentIngestion(documentId: string): Promise<IngestionJobResult> {
+  const processor = createDocumentIngestionProcessor();
+  return processor({
+    data: { documentId },
+    opts: { attempts: 1 },
+    attemptsMade: 0,
+  } as Job<IngestionJobData, IngestionJobResult>);
+}
+
 export function startDocumentIngestionWorker(): Worker<IngestionJobData, IngestionJobResult> {
   const worker = new Worker<IngestionJobData, IngestionJobResult>(
     DOCUMENT_INGESTION_QUEUE,
@@ -174,5 +198,5 @@ export function startDocumentIngestionWorker(): Worker<IngestionJobData, Ingesti
 }
 
 export async function closeDocumentIngestionQueue(): Promise<void> {
-  await documentIngestionQueue.close();
+  await documentIngestionQueueInstance?.close();
 }

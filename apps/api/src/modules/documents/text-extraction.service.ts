@@ -1,5 +1,4 @@
 import mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
 import type { DocumentExtension } from '@orgmind/shared';
 import { env } from '../../config/env.js';
 
@@ -26,6 +25,7 @@ export async function extractDocumentText(
   let text: string;
   switch (extension) {
     case 'pdf': {
+      const { PDFParse } = await import('pdf-parse');
       const parser = new PDFParse({ data: contents });
       try {
         text = (await parser.getText()).text;

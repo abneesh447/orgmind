@@ -287,7 +287,7 @@ export function createAgenticRagGraph(dependencies: AgenticDependencies) {
           (entry, index, all) =>
             all.findIndex((candidate) => candidate.chunkId === entry.chunkId) === index,
         );
-      const latest = retrievals.at(-1);
+      const latest = retrievals[retrievals.length - 1];
       const retrieval = retrievals.reduce(
         (latency, item) => ({
           embedding: latency.embedding + item.latencyMs.embedding,

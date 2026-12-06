@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=../../.env --import tsx ./node_modules/tsx/dist/cli.mjs watch --clear-screen=false --include ../../packages/shared/src src/server.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "pnpm --filter @orgmind/shared build && tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "db:migrate": "node --env-file=../../.env --import tsx scripts/migrate.ts",
     "db:search-indexes": "node --env-file=../../.env --import tsx scripts/search-indexes.ts",
@@ -15,6 +15,7 @@
     "eval": "node --env-file=../../.env --import tsx scripts/eval.ts",
     "lint": "eslint src scripts test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "pretest": "pnpm --filter @orgmind/shared build",
     "test": "vitest run"
   },
   "dependencies": {

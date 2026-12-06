@@ -24,6 +24,9 @@ const EnvSchema = z
     SEED_ADMIN_PASSWORD: z.string().min(12).default('ChangeThisPassword123!'),
     SEED_ORGANIZATION_NAME: z.string().min(2).default('OrgMind'),
     UPLOAD_STORAGE_DIR: z.string().min(1).default('./.data/uploads'),
+    UPLOAD_STORAGE: z.enum(['local', 'mongodb']).default('local'),
+    INGESTION_MODE: z.enum(['queue', 'inline']).default('queue'),
+    RATE_LIMIT_STORE: z.enum(['redis', 'memory']).default('redis'),
     MAX_DOCUMENT_UPLOAD_BYTES: z.coerce
       .number()
       .int()

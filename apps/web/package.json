@@ -5,10 +5,11 @@
   "author": "Abneesh Patel",
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "next build",
+    "build": "pnpm --filter @orgmind/shared build && next build",
     "start": "next start -p 3001",
     "lint": "eslint src next.config.ts playwright.config.ts e2e",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
+    "pretest": "pnpm --filter @orgmind/shared build",
     "test": "vitest run --passWithNoTests --exclude=e2e/**"
   },
   "dependencies": {

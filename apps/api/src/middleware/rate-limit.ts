@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import type { RedisReply } from 'rate-limit-redis';
+import { env } from '../config/env.js';
 import { ensureRedisConnected, redisClient } from '../lib/connections.js';
 
 const windowMs = 15 * 60 * 1000;
@@ -18,12 +19,14 @@ function redisStore(prefix: string): RedisStore {
 }
 
 function initializeRateLimiters(): void {
+  const storeFor = (prefix: string) =>
+    env.RATE_LIMIT_STORE === 'redis' ? { store: redisStore(prefix) } : {};
   authLimiter = rateLimit({
     windowMs,
     limit: 10,
     standardHeaders: true,
     legacyHeaders: false,
-    store: redisStore('orgmind:ratelimit:login:'),
+    ...storeFor('orgmind:ratelimit:login:'),
     handler: limitHandler('Too many sign-in or registration attempts. Try again in 15 minutes.'),
   });
   registrationLimiter = rateLimit({
@@ -31,7 +34,7 @@ function initializeRateLimiters(): void {
     limit: 5,
     standardHeaders: true,
     legacyHeaders: false,
-    store: redisStore('orgmind:ratelimit:register:'),
+    ...storeFor('orgmind:ratelimit:register:'),
     handler: limitHandler('Too many account creation attempts. Try again in 15 minutes.'),
   });
   chatLimiter = rateLimit({
@@ -40,7 +43,7 @@ function initializeRateLimiters(): void {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => req.authSession?.user.id ?? 'anonymous',
-    store: redisStore('orgmind:ratelimit:chat:'),
+    ...storeFor('orgmind:ratelimit:chat:'),
     handler: limitHandler('You have sent too many questions. Try again in 15 minutes.'),
   });
 }
@@ -53,7 +56,7 @@ function limitHandler(message: string): RequestHandler {
 
 export const ensureRateLimitStore: RequestHandler = async (_req, res, next) => {
   try {
-    await ensureRedisConnected();
+    if (env.RATE_LIMIT_STORE === 'redis') await ensureRedisConnected();
     limiterSetup ??= Promise.resolve().then(initializeRateLimiters);
     await limiterSetup;
     next();

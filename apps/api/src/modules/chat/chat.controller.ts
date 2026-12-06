@@ -231,7 +231,7 @@ export const deleteConversationController: RequestHandler = async (req, res) => 
 };
 
 function textFromLastUserMessage(messages: unknown[]): string | null {
-  const value = messages.at(-1);
+  const value = messages[messages.length - 1];
   if (!value || typeof value !== 'object') return null;
   const message = value as { role?: unknown; parts?: unknown };
   if (message.role !== 'user' || !Array.isArray(message.parts)) return null;

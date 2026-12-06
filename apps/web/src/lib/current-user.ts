@@ -25,7 +25,10 @@ export async function getCurrentUser(): Promise<AuthMeResponse | null> {
       }
     }
   }
-  if (!response) throw lastError;
+  if (!response) {
+    console.error('Session lookup failed', lastError);
+    return null;
+  }
   if (!response.ok) return null;
   const currentUser = AuthMeResponseSchema.parse(await response.json());
   const activeOrganizationId = cookie

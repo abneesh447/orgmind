@@ -1,3 +1,4 @@
+import './polyfill.js';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
@@ -8,6 +9,8 @@ import { toNodeHandler } from 'better-auth/node';
 import { auth } from './auth/auth.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
+import { startTelemetry } from './lib/telemetry.js';
+import { runMigrations } from './db/migrations/runner.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { googleDriveOAuthCallbackController } from './modules/integrations/google-drive.controller.js';
@@ -22,6 +25,7 @@ import {
 
 export const app = express();
 app.disable('x-powered-by');
+if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use((req, _res, next) => {
   req.id = randomUUID();
   next();
@@ -54,7 +58,13 @@ app.use(
   }),
 );
 app.use(
-  helmet({
+  (
+    helmet as unknown as (options: {
+      contentSecurityPolicy?: unknown;
+      frameguard?: unknown;
+      referrerPolicy?: unknown;
+    }) => express.RequestHandler
+  )({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'none'"],
@@ -81,3 +91,26 @@ app.use((_req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
 });
 app.use(errorHandler);
+
+export default app;
+
+startTelemetry();
+void bootstrapDatabase();
+
+async function bootstrapDatabase(attempt = 1): Promise<void> {
+  try {
+    await runMigrations();
+    logger.info('Database indexes are ready');
+  } catch (error) {
+    if (attempt >= 5) {
+      logger.warn(
+        { err: error },
+        'Database bootstrap unavailable; run pnpm db:migrate when MongoDB is ready',
+      );
+      return;
+    }
+    logger.warn({ err: error, attempt }, 'Database bootstrap failed; retrying');
+    await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    await bootstrapDatabase(attempt + 1);
+  }
+}

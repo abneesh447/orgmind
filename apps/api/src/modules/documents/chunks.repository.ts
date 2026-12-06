@@ -166,7 +166,7 @@ export const chunksRepository = {
     const page = records.slice(0, limit).map(toPreview);
     return {
       chunks: page,
-      nextCursor: hasMore ? (page.at(-1)?.chunkIndex ?? null) : null,
+      nextCursor: hasMore ? (page[page.length - 1]?.chunkIndex ?? null) : null,
       hasMore,
     };
   },

@@ -2,7 +2,9 @@ import { MongoClient } from 'mongodb';
 import { createClient } from 'redis';
 import { env } from '../config/env.js';
 
-export const mongoClient = new MongoClient(env.MONGODB_URI, { serverSelectionTimeoutMS: 1500 });
+export const mongoClient = new MongoClient(env.MONGODB_URI, {
+  serverSelectionTimeoutMS: env.NODE_ENV === 'production' ? 10_000 : 1_500,
+});
 export const redisClient = createClient({
   url: env.REDIS_URL,
   socket: { connectTimeout: 1500, reconnectStrategy: false },

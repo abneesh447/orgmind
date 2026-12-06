@@ -12,6 +12,7 @@ coverage/
 packages/evals/reports/
 .data/
 .turbo/
+.vercel
 .env
 .env.*
 !.env.example
