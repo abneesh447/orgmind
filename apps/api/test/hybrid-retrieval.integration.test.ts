@@ -43,6 +43,11 @@ async function waitForIndexes<T extends Document>(collection: Collection<T>) {
 
 describe('MongoDB hybrid retrieval integration', () => {
   it('fuses vector and keyword fixture results and returns rank details', async ({ skip }) => {
+    // Atlas free clusters cap search indexes, so this fixture only runs against local Atlas.
+    if (env.MONGODB_URI.startsWith('mongodb+srv:')) {
+      skip();
+      return;
+    }
     const client = new MongoClient(env.MONGODB_URI, { serverSelectionTimeoutMS: 1_500 });
     const databaseName = `${env.TEST_MONGODB_DATABASE}_h_${randomUUID().replaceAll('-', '').slice(0, 8)}`;
     try {
@@ -105,18 +110,27 @@ describe('MongoDB hybrid retrieval integration', () => {
         },
       ]);
 
-      await Promise.all([
-        collection.createSearchIndex({
-          name: CHUNKS_VECTOR_INDEX_NAME,
-          type: 'vectorSearch',
-          definition: chunksVectorSearchDefinition,
-        }),
-        collection.createSearchIndex({
-          name: CHUNKS_TEXT_INDEX_NAME,
-          type: 'search',
-          definition: chunksTextSearchDefinition,
-        }),
-      ]);
+      try {
+        await Promise.all([
+          collection.createSearchIndex({
+            name: CHUNKS_VECTOR_INDEX_NAME,
+            type: 'vectorSearch',
+            definition: chunksVectorSearchDefinition,
+          }),
+          collection.createSearchIndex({
+            name: CHUNKS_TEXT_INDEX_NAME,
+            type: 'search',
+            definition: chunksTextSearchDefinition,
+          }),
+        ]);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (message.includes('maximum number of FTS indexes')) {
+          skip();
+          return;
+        }
+        throw error;
+      }
       await waitForIndexes(collection);
 
       const runSearch = (aclTokens: string[]) =>

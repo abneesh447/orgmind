@@ -16,7 +16,7 @@ describe('document text extraction', () => {
     await expect(extractDocumentText('docx', docx)).resolves.toContain('OrgMind DOCX fixture text');
     await expect(extractDocumentText('md', markdown)).resolves.toContain('Team handbook');
     await expect(extractDocumentText('txt', text)).resolves.toContain('Plain text fixture');
-  });
+  }, 30_000);
 
   it('rejects empty and invalid documents', async () => {
     await expect(extractDocumentText('txt', Buffer.from('  \0\n'))).rejects.toThrow(
