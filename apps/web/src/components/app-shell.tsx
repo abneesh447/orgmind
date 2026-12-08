@@ -137,45 +137,36 @@ function ShellContent({ currentUser }: { currentUser: AuthMeResponse }) {
           <div className="welcome-row">
             <div>
               <p className="eyebrow">YOUR COMPANY KNOWLEDGE, CONNECTED</p>
-              <h1>
-                Good morning, {firstName} <span>✦</span>
-              </h1>
-              <p className="lead">A little more clarity for everything your team knows.</p>
+              <h1>Good morning, {firstName}</h1>
+              <p className="lead">The documents your team already relies on, in one place.</p>
             </div>
             <div className="date-chip">{organization?.role.toUpperCase() ?? 'WORKSPACE'}</div>
           </div>
           <div className="hero-card">
             <div className="hero-copy">
-              <div className="hero-kicker">
-                <span className="sparkle">✳</span> MEET YOUR KNOWLEDGE ASSISTANT
-              </div>
-              <h2>
-                Answers are already
-                <br />
-                within reach.
-              </h2>
+              <p className="hero-kicker">Knowledge assistant</p>
+              <h2>Ask the documents your team already trusts.</h2>
               <p>
-                OrgMind brings your company knowledge together, so your team can focus on what
-                matters next.
+                Search policies, handbooks, and notes. Each answer cites the passage it came from.
               </p>
               <Link className="primary-button" href="/chat">
-                Start a conversation <span>→</span>
+                Open assistant
               </Link>
             </div>
-            <div className="hero-art" aria-hidden="true">
-              <div className="orbit orbit-one" />
-              <div className="orbit orbit-two" />
-              <div className="orb-core">✳</div>
-              <div className="float-card card-a">
-                ⌕ <span>Find what you need</span>
-              </div>
-              <div className="float-card card-b">
-                ✧ <span>Grounded in your knowledge</span>
-              </div>
-              <div className="float-card card-c">
-                ↗ <span>Move forward with clarity</span>
-              </div>
-            </div>
+            <ol className="hero-index">
+              <li>
+                <span>01</span>
+                Search the knowledge base
+              </li>
+              <li>
+                <span>02</span>
+                Read the cited passage
+              </li>
+              <li>
+                <span>03</span>
+                Keep the source current
+              </li>
+            </ol>
           </div>
           <div className="section-head">
             <div>
@@ -227,7 +218,7 @@ function ShellContent({ currentUser }: { currentUser: AuthMeResponse }) {
             </Link>
           </div>
           <div className="bottom-note">
-            <span>✳</span>
+            <span aria-hidden="true" />
             <p>
               <strong>Good knowledge grows through sharing.</strong> Connect a source to give your
               workspace a strong start.

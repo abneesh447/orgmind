@@ -5,11 +5,13 @@
   align-content: start;
   justify-items: center;
   padding: clamp(64px, 8vh, 92px) 16px 32px;
-  background: radial-gradient(
-    ellipse at 50% 0%,
-    color-mix(in srgb, var(--accent) 10%, var(--background)),
-    var(--background) 62%
-  );
+  background:
+    radial-gradient(
+      ellipse 70% 42% at 50% -8%,
+      color-mix(in srgb, var(--signal) 16%, transparent),
+      transparent 70%
+    ),
+    var(--background);
 }
 .auth-theme-toggle {
   position: fixed;
@@ -21,9 +23,9 @@
   width: min(100%, 460px);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 34px;
-  box-shadow: 0 24px 70px #20283a12;
+  border-radius: 18px;
+  padding: 36px;
+  box-shadow: var(--shadow);
 }
 .auth-card .brand {
   padding: 0;
@@ -33,13 +35,13 @@
   margin-bottom: 9px;
 }
 .auth-card h1 {
-  font-size: 25px;
-  letter-spacing: -0.7px;
+  font-size: 28px;
+  letter-spacing: -0.045em;
   margin: 0;
 }
 .auth-description {
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--muted);
   margin: 9px 0 24px;
 }
@@ -108,17 +110,18 @@
 .auth-form > label input {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 10px;
+  min-height: 44px;
   padding: 11px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--foreground);
-  background: var(--background);
+  background: var(--surface);
   outline: none;
 }
 .auth-form > label input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 18%, transparent);
 }
 .auth-form > label small {
   color: var(--muted);

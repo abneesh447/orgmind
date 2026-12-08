@@ -820,7 +820,7 @@ function ChatThread({
             <p className="chat-loading">Loading messages…</p>
           ) : messages.length === 0 ? (
             <div className="chat-empty-state">
-              <div className="chat-empty-icon">✳</div>
+              <div className="chat-empty-icon">Q</div>
               <h3>Ask your workspace</h3>
               <p>OrgMind searches your documents and cites the passages behind each answer.</p>
             </div>

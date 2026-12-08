@@ -49,11 +49,9 @@
 .toast-error {
   --toast-color: #df5968;
 }
-.toast-info {
-  --toast-color: #7667f2;
-}
+.toast-info,
 .toast-loading {
-  --toast-color: #8c78ff;
+  --toast-color: var(--accent);
 }
 .toast-icon {
   display: grid;
@@ -121,7 +119,7 @@
   width: 38%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--toast-color), #b29cff);
+  background: linear-gradient(90deg, var(--toast-color), var(--accent-soft));
   animation: toast-progress 1.45s ease-in-out infinite;
   content: '';
 }

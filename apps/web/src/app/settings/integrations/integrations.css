@@ -256,7 +256,7 @@
 }
 .integration-button--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 .integration-button--secondary {
   border-color: var(--line);
@@ -352,7 +352,7 @@
   background: #20a577;
 }
 .integration-status.is-syncing i {
-  background: #7461ed;
+  background: var(--accent);
   animation: integration-pulse 1s infinite alternate;
 }
 .integration-status.is-error i {

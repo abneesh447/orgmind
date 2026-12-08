@@ -113,7 +113,7 @@
   display: block;
   width: 7px;
   border-radius: 4px 4px 0 0;
-  background: #6558e8;
+  background: var(--accent);
 }
 .usage-chart-bars b,
 .usage-legend b {
