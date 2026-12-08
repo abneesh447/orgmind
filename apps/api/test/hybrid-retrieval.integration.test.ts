@@ -44,7 +44,7 @@ async function waitForIndexes<T extends Document>(collection: Collection<T>) {
 describe('MongoDB hybrid retrieval integration', () => {
   it('fuses vector and keyword fixture results and returns rank details', async ({ skip }) => {
     const client = new MongoClient(env.MONGODB_URI, { serverSelectionTimeoutMS: 1_500 });
-    const databaseName = `${env.TEST_MONGODB_DATABASE}_hybrid_${randomUUID().replaceAll('-', '')}`;
+    const databaseName = `${env.TEST_MONGODB_DATABASE}_h_${randomUUID().replaceAll('-', '').slice(0, 8)}`;
     try {
       try {
         await client.connect();
