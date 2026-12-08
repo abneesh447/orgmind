@@ -1,135 +1,68 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { env } from '../../config/env.js';
 
-export const GITHUB_READONLY_MCP_ENDPOINT = 'https://api.githubcopilot.com/mcp/readonly';
-const MCP_TIMEOUT_MS = 30_000;
+const GITHUB_API_VERSION = '2026-03-10';
 
 type GithubSource = { owner: string; repository: string; branch: string; path: string };
-type ToolContent = {
-  type: string;
-  text?: string;
-  resource?: { text?: string; blob?: string; mimeType?: string; uri?: string };
-};
-type ToolResult = {
-  isError?: boolean;
-  content?: ToolContent[];
-  structuredContent?: unknown;
-};
 
-function fileToolArguments(
-  fileTool: { inputSchema: unknown },
-  source: GithubSource,
-): Record<string, string> {
-  const input = fileTool.inputSchema as { properties?: Record<string, unknown> } | undefined;
-  const properties = input?.properties ?? {};
-  const args: Record<string, string> = {};
-  for (const [key, value] of Object.entries({
-    owner: source.owner,
-    repo: source.repository,
-    path: source.path,
-    ref: source.branch,
-  })) {
-    if (key in properties) args[key] = value;
+export class GitHubFileAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GitHubFileAccessError';
   }
-  if (!('owner' in args) || !('repo' in args) || !('path' in args) || !('ref' in args)) {
-    throw new Error('GitHub MCP file tool has an unexpected input schema.');
-  }
-  return args;
 }
 
-async function withGithubClient<T>(
-  accessToken: string,
-  action: (_client: Client) => Promise<T>,
-  endpoint = GITHUB_READONLY_MCP_ENDPOINT,
-): Promise<T> {
-  const client = new Client({ name: 'orgmind-github-connector', version: '0.1.0' });
-  const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
-    authProvider: { token: async () => accessToken },
-  });
-  let timeout: ReturnType<typeof setTimeout> | undefined;
+function fileUrl(source: GithubSource): URL {
+  const path = source.path
+    .replace(/^\/+/, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const url = new URL(
+    `https://api.github.com/repos/${encodeURIComponent(source.owner)}/${encodeURIComponent(source.repository)}/contents/${path}`,
+  );
+  url.searchParams.set('ref', source.branch);
+  return url;
+}
+
+function messageForStatus(status: number): string {
+  if (status === 401) return 'GitHub rejected this access token.';
+  if (status === 403) {
+    return 'This token cannot read the repository. Give it Contents: Read access, and authorize SSO if the organization requires it.';
+  }
+  if (status === 404) {
+    return 'GitHub could not find that file. Check the owner, repository, branch, path, and that the token can read the repository.';
+  }
+  return 'GitHub could not read that file. Check the repository details and access token.';
+}
+
+export async function readGithubFile(accessToken: string, source: GithubSource): Promise<string> {
+  let response: Response;
   try {
-    return await Promise.race([
-      (async () => {
-        await client.connect(transport);
-        return action(client);
-      })(),
-      new Promise<T>((_resolve, reject) => {
-        timeout = setTimeout(
-          () => reject(new Error('GitHub MCP request timed out.')),
-          MCP_TIMEOUT_MS,
-        );
-      }),
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
-    await client.close().catch(() => undefined);
-  }
-}
-
-function isGithubStatusText(text: string): boolean {
-  return /^successfully downloaded text file(?:\s*\(SHA:\s*[a-f0-9]+\))?\s*$/i.test(text.trim());
-}
-
-function resultText(result: ToolResult): string {
-  if (result.isError) {
-    const detail = result.content
-      ?.map((item) => item.text ?? '')
-      .filter(Boolean)
-      .join('\n');
-    throw new Error(detail?.slice(0, 500) || 'GitHub MCP could not read this file.');
-  }
-  const embeddedText = result.content
-    ?.filter((item) => item.type === 'resource')
-    .map((item) => {
-      if (item.type !== 'resource' || !item.resource) return '';
-      if (typeof item.resource.text === 'string') return item.resource.text;
-      if (typeof item.resource.blob === 'string') {
-        const mimeType = item.resource.mimeType?.toLowerCase() ?? '';
-        if (!mimeType.startsWith('text/') && !mimeType.includes('json')) {
-          throw new Error('GitHub MCP returned a non-text file resource.');
-        }
-        return Buffer.from(item.resource.blob, 'base64').toString('utf8');
-      }
-      return '';
-    })
-    .filter(Boolean)
-    .join('\n');
-  if (embeddedText) return embeddedText;
-
-  const structured = result.structuredContent;
-  if (structured && typeof structured === 'object' && !Array.isArray(structured)) {
-    const record = structured as Record<string, unknown>;
-    for (const key of ['content', 'text', 'fileContent']) {
-      if (typeof record[key] === 'string' && !isGithubStatusText(record[key])) return record[key];
-      if (Array.isArray(record[key])) {
-        const structuredText = resultText({ content: record[key] as ToolContent[] });
-        if (structuredText) return structuredText;
-      }
-    }
-  }
-  const text = result.content
-    ?.map((item) => (item.type === 'text' ? (item.text ?? '') : ''))
-    .filter((item) => !isGithubStatusText(item))
-    .join('\n');
-  if (!text?.trim()) throw new Error('GitHub MCP returned no text for this file.');
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const record = parsed as Record<string, unknown>;
-      for (const key of ['content', 'text', 'fileContent']) {
-        if (typeof record[key] === 'string') return record[key];
-      }
-    }
+    response = await fetch(fileUrl(source), {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/vnd.github.raw+json',
+        'X-GitHub-Api-Version': GITHUB_API_VERSION,
+        'User-Agent': 'orgmind',
+      },
+      redirect: 'follow',
+    });
   } catch {
-    // GitHub MCP commonly returns the file body directly as text.
+    throw new GitHubFileAccessError('Could not reach GitHub. Try again in a moment.');
   }
-  return text;
-}
 
-function checkedFileText(result: ToolResult): string {
-  const text = resultText(result);
+  if (!response.ok) throw new GitHubFileAccessError(messageForStatus(response.status));
+
+  const text = await response.text();
+  const trimmed = text.trim();
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    throw new GitHubFileAccessError('Choose a file path, not a folder.');
+  }
+  if (!trimmed) throw new GitHubFileAccessError('That GitHub file is empty.');
   if (Buffer.byteLength(text, 'utf8') > env.MAX_DOCUMENT_TEXT_BYTES) {
-    throw new Error('The connected text file exceeds the configured document text limit.');
+    throw new GitHubFileAccessError(
+      'The connected text file exceeds the configured document text limit.',
+    );
   }
   return text;
 }
@@ -138,29 +71,5 @@ export async function verifyGithubMcpAccess(
   accessToken: string,
   source: GithubSource,
 ): Promise<void> {
-  await withGithubClient(accessToken, async (client) => {
-    const { tools } = await client.listTools();
-    const fileTool = tools.find((tool) => tool.name === 'get_file_contents');
-    if (!fileTool) {
-      throw new Error('The GitHub MCP server does not expose the read-only file tool.');
-    }
-    const result = (await client.callTool({
-      name: fileTool.name,
-      arguments: fileToolArguments(fileTool, source),
-    })) as ToolResult;
-    checkedFileText(result);
-  });
-}
-
-export async function readGithubFile(accessToken: string, source: GithubSource): Promise<string> {
-  return withGithubClient(accessToken, async (client) => {
-    const { tools } = await client.listTools();
-    const fileTool = tools.find((tool) => tool.name === 'get_file_contents');
-    if (!fileTool) throw new Error('The GitHub MCP server does not expose get_file_contents.');
-    const result = (await client.callTool({
-      name: fileTool.name,
-      arguments: fileToolArguments(fileTool, source),
-    })) as ToolResult;
-    return checkedFileText(result);
-  });
+  await readGithubFile(accessToken, source);
 }

@@ -9,7 +9,11 @@ import { documentCollectionsRepository } from '../documents/document-collections
 import { aclTokensForGrant } from '../documents/document-acl.js';
 import { encryptIntegrationToken, decryptIntegrationToken } from './integration-secrets.js';
 import { integrationsRepository, type GitHubIntegrationRecord } from './integrations.repository.js';
-import { readGithubFile, verifyGithubMcpAccess } from './github-mcp.client.js';
+import {
+  GitHubFileAccessError,
+  readGithubFile,
+  verifyGithubMcpAccess,
+} from './github-mcp.client.js';
 
 function publicIntegration(record: GitHubIntegrationRecord): GitHubIntegration {
   return GitHubIntegrationSchema.parse({
@@ -66,9 +70,11 @@ export class IntegrationNotFoundError extends Error {
 
 export class GitHubConnectionError extends Error {
   readonly statusCode = 502;
-  readonly code = 'GITHUB_MCP_CONNECTION_FAILED';
-  constructor() {
-    super('Could not connect to GitHub MCP. Check the repository access token and try again.');
+  readonly code = 'GITHUB_CONNECTION_FAILED';
+  constructor(
+    message = 'Could not read that GitHub file. Check the repository, branch, path, and access token.',
+  ) {
+    super(message);
     this.name = 'GitHubConnectionError';
   }
 }
@@ -90,7 +96,8 @@ export const integrationsService = {
         branch: input.branch,
         path: input.path,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof GitHubFileAccessError) throw new GitHubConnectionError(error.message);
       throw new GitHubConnectionError();
     }
     const now = new Date();

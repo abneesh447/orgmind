@@ -22,6 +22,16 @@ import { WorkspaceNavigation } from './workspace-navigation';
 import { useFeedback } from './feedback-provider';
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4001';
+
+function chatRequestError(cause: Error): string {
+  if (
+    cause.name === 'TypeError' ||
+    /networkerror|failed to fetch|network error|load failed/i.test(cause.message)
+  ) {
+    return 'The connection closed before the answer finished. Ask again, or use Simple mode for a shorter reply.';
+  }
+  return cause.message;
+}
 type OrgMindMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -746,13 +756,14 @@ function ChatThread({
       if (cause instanceof DOMException && cause.name === 'AbortError') {
         dismissToast(toastId);
       } else {
+        const description = cause instanceof Error ? chatRequestError(cause) : 'Please try again.';
         updateToast(toastId, {
           kind: 'error',
           title: 'Could not generate an answer',
-          description: cause instanceof Error ? cause.message : 'Please try again.',
+          description,
           persistent: false,
         });
-        setStreamError(cause instanceof Error ? cause.message : 'Could not generate an answer.');
+        setStreamError(description);
         setMessages((current) => current.filter((message) => message.id !== localAssistantId));
       }
     } finally {

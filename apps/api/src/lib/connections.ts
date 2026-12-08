@@ -1,10 +1,20 @@
+import { setDefaultResultOrder } from 'node:dns';
 import { MongoClient } from 'mongodb';
 import { createClient } from 'redis';
 import { env } from '../config/env.js';
 
+// Vercel’s runtime often stalls on Atlas AAAA records. Prefer IPv4.
+setDefaultResultOrder('ipv4first');
+
 export const mongoClient = new MongoClient(env.MONGODB_URI, {
-  serverSelectionTimeoutMS: env.NODE_ENV === 'production' ? 10_000 : 1_500,
+  serverSelectionTimeoutMS: env.NODE_ENV === 'production' ? 20_000 : 1_500,
+  connectTimeoutMS: env.NODE_ENV === 'production' ? 20_000 : 1_500,
 });
+
+export async function ensureMongoConnected(): Promise<void> {
+  // A failed connect closes the topology. Later requests must open a new one.
+  await mongoClient.connect();
+}
 export const redisClient = createClient({
   url: env.REDIS_URL,
   socket: { connectTimeout: 1500, reconnectStrategy: false },
@@ -34,6 +44,7 @@ export function getDatabase() {
 
 export async function checkMongo(): Promise<boolean> {
   try {
+    await ensureMongoConnected();
     await getDatabase().command({ ping: 1 });
     return true;
   } catch {

@@ -9,6 +9,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { auth } from './auth/auth.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
+import { ensureMongoConnected } from './lib/connections.js';
 import { startTelemetry } from './lib/telemetry.js';
 import { runMigrations } from './db/migrations/runner.js';
 import { healthRouter } from './modules/health/health.routes.js';
@@ -29,6 +30,18 @@ if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use((req, _res, next) => {
   req.id = randomUUID();
   next();
+});
+app.use(async (req, _res, next) => {
+  if ((req.url ?? '').split('?')[0] === '/health') {
+    next();
+    return;
+  }
+  try {
+    await ensureMongoConnected();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 app.use((req, res, next) => {
   const callbackPath = '/integrations/google-drive/callback';
@@ -99,6 +112,7 @@ void bootstrapDatabase();
 
 async function bootstrapDatabase(attempt = 1): Promise<void> {
   try {
+    await ensureMongoConnected();
     await runMigrations();
     logger.info('Database indexes are ready');
   } catch (error) {

@@ -341,7 +341,7 @@ export function IntegrationsManager({
               maxLength={500}
               placeholder="github_pat_…"
             />
-            <small>Use a fine-grained token with read-only repository access.</small>
+            <small>Use a fine-grained token that can read this repository (Contents: Read).</small>
           </label>
           <fieldset className="integration-access-fieldset">
             <legend>Who can read the imported file?</legend>

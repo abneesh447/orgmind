@@ -474,7 +474,7 @@
   font-size: 10px;
 }
 .citation-chip:hover {
-  background: var(--accent-soft);
+  border-color: var(--foreground);
 }
 .retrieval-debug {
   margin-top: 12px;
@@ -735,9 +735,12 @@
 .dark .chat-thread-heading {
   border-color: #303746;
 }
+.dark .conversation-item {
+  border-color: #394252;
+}
 .dark .conversation-item.is-selected,
 .dark .message-user .chat-message-content {
-  border-color: #48416e;
+  border-color: #8b95a7;
   background: var(--accent-soft);
 }
 .dark .conversation-select,
@@ -798,9 +801,9 @@
   color: var(--muted);
 }
 .dark .citation-chip {
-  border-color: #494171;
-  background: var(--accent-soft);
-  color: var(--accent-soft);
+  border-color: #8b95a7;
+  background: var(--surface);
+  color: var(--foreground);
 }
 .dark .retrieval-debug {
   border-color: #394252;
