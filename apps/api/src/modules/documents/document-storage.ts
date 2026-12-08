@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
+import type { Express } from 'express';
 import multer from 'multer';
 import { Binary } from 'mongodb';
 import { DocumentExtensionSchema, type DocumentExtension } from '@orgmind/shared';

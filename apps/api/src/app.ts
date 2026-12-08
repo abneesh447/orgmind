@@ -59,7 +59,7 @@ app.use(
 );
 app.use(
   (
-    helmet as unknown as (options: {
+    helmet as unknown as (_options: {
       contentSecurityPolicy?: unknown;
       frameguard?: unknown;
       referrerPolicy?: unknown;
